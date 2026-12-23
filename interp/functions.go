@@ -19,7 +19,7 @@ func (p *interp) split(s string, scope resolver.Scope, index int, sep string, se
 		// len(parts) will be 0.
 		p.parseCSVRecord(s, &parts)
 	case !sepIsRegex && sep == " ":
-		parts = strings.Fields(s)
+		parts = splitOnSpace(nil, s)
 	case s == "":
 		// Leave parts 0 length on empty string
 	case sep == "" || (!sepIsRegex && utf8.RuneCountInString(sep) == 1):

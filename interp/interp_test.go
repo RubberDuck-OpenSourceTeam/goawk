@@ -793,6 +793,13 @@ function f() {
 	{`{ n = split($0, a, /./); for (i=1; i<=n; i++) { print i, a[i] } }  # !gawk`, "a.a.a\n", "1 \n2 \n3 \n4 \n5 \n6 \n", "", ""},
 	{`BEGIN { n = split("a b\tc", a, / /); print n; for (i=1; i<=n; i++) print a[i] }`, "", "2\na\nb\tc\n", "", ""},
 	{`BEGIN { n = split("1 2", a); print (n, a[1], a[2], a[1]==1, a[2]==2) }`, "", "2 1 2 1 1\n", "", ""},
+	// Default split() separates on runs of ASCII whitespace, not Unicode spaces
+	{`BEGIN { n = split(" a  b\tc\nd ", x); print n, x[1], x[2], x[3], x[4] }`, "", "4 a b c d\n", "", ""},
+	{`BEGIN { n = split(" a  b ", x, " "); print n, x[1], x[2] }`, "", "2 a b\n", "", ""},
+	{`BEGIN { n = split("a\302\240b c\302\205d e\342\200\203f g\343\200\200h", x); print n, (x[1] == "a\302\240b"), (x[2] == "c\302\205d"), (x[3] == "e\342\200\203f"), (x[4] == "g\343\200\200h") }`, "", "4 1 1 1 1\n", "", ""},
+	// Like asciiSpace, \v, \f and \r also separate fields (unlike in other AWKs)
+	{`BEGIN { n = split("a\fb\vc\rd", x); print n, x[1], x[2], x[3], x[4] }  # !awk !gawk - they only split on space, tab and newline`, "", "4 a b c d\n", "", ""},
+	{`BEGIN { n = split("a b\r", x); print n, length(x[2]) }  # !awk !gawk - they only split on space, tab and newline`, "", "2 1\n", "", ""},
 	{`BEGIN { x = "1.2.3"; print sub(/\./, ",", x); print x }`, "", "1\n1,2.3\n", "", ""},
 	{`BEGIN { x = "1.2.3"; print sub(/\./, ",\\", x); print x }`, "", "1\n1,\\2.3\n", "", ""},
 	{`BEGIN { a["x"] = "1.2.3"; print sub(/\./, ",", a[f()]); print a["x"] }  function f() { print "f"; return "x" }`,
@@ -1258,6 +1265,17 @@ BEGIN { x[1]=3; f5(x); print x[1] }
 	{`BEGIN { RS=";" } { print ($0 == 1), $0+0 }`, " \t\n\v\f\r1 \t\n\v\f\r", "1 1\n", "", ""},
 	{`BEGIN { RS=";" } { print ($0 == 1), $0+0 }`, "\u00a01", "0 0\n", "", ""},
 	{`BEGIN { RS=";" } { print ($0 == 1), $0+0 }`, "1\u00a0", "0 1\n", "", ""},
+	// Default FS splits on runs of ASCII whitespace; Unicode spaces such as
+	// U+00A0, U+0085, U+2003 and U+3000 are part of fields
+	{`{ for (i=1; i<=NF; i++) print "[" $i "]" }`, "a\u00a0b c\u2003d\u3000e\n", "[a\u00a0b]\n[c\u2003d\u3000e]\n", "", ""},
+	{`{ print NF }`, "\u00a0 \u0085 \u2003 \u3000\n", "4\n", "", ""},
+	{`BEGIN { RS=";" } { print NF }`, "a b\tc\nd", "4\n", "", ""},
+	// Like asciiSpace, \v, \f and \r also separate fields (unlike in other AWKs),
+	// so a CR is not left at the end of a field
+	{`BEGIN { RS=";" } { print NF }  # !awk !gawk - they only split on space, tab and newline`, "a\fb\vc\rd", "4\n", "", ""},
+	{`BEGIN { RS=";" } { print NF, "[" $1 "]", "[" $2 "]" }  # !awk !gawk - they only split on space, tab and newline`, " \t\n\v\f\ra\r\n b\f\v \t\n", "2 [a] [b]\n", "", ""},
+	{`BEGIN { RS=";" } { print NF, length($2) }  # !awk !gawk - they only split on space, tab and newline`, "a b\r", "2 1\n", "", ""},
+	{`BEGIN { RS="" } { print NF, length($2) }  # !awk !gawk - they only split on space, tab and newline, and don't handle CR LF with RS==""`, "a b\r\nc d\r\n\r\ne f\r\n", "4 1\n2 1\n", "", ""},
 }
 
 // Flags parses the "skip flags" in it.src's first comment and returns them as

@@ -203,6 +203,8 @@ func (v value) num() float64 {
 	}
 }
 
+// ASCII whitespace, used to trim numeric strings and to split fields on the
+// default FS (strings.Fields would also split on Unicode spaces).
 var asciiSpace = [256]uint8{'\t': 1, '\n': 1, '\v': 1, '\f': 1, '\r': 1, ' ': 1}
 
 // Like strconv.ParseFloat, but parses at the start of string and

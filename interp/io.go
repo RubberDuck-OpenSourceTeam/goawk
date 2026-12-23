@@ -860,6 +860,29 @@ func splitOnByte(fields []string, line string, sep byte) []string {
 	}
 }
 
+// Splits on runs of ASCII whitespace (the characters in asciiSpace), ignoring
+// leading and trailing whitespace, appending each field to fields and
+// returning the new slice (for efficiency). Unlike strings.Fields, Unicode
+// spaces such as U+00A0 and U+3000 don't separate fields.
+func splitOnSpace(fields []string, s string) []string {
+	i := 0
+	for {
+		// Skip whitespace before the field
+		for i < len(s) && asciiSpace[s[i]] != 0 {
+			i++
+		}
+		if i >= len(s) {
+			return fields
+		}
+		// Field runs till the next whitespace (or end of string)
+		start := i
+		for i < len(s) && asciiSpace[s[i]] == 0 {
+			i++
+		}
+		fields = append(fields, s[start:i])
+	}
+}
+
 // Ensure that the current line is parsed into fields, splitting it
 // into fields if it hasn't been already
 func (p *interp) ensureFields() {
@@ -875,8 +898,9 @@ func (p *interp) ensureFields() {
 			p.fields = nil
 		}
 	case p.savedFieldSep == " ":
-		// FS space (default) means split fields on any whitespace
-		p.fields = strings.Fields(p.line)
+		// FS space (default) means split fields on runs of ASCII whitespace
+		// (see asciiSpace), but not on Unicode spaces such as U+00A0
+		p.fields = splitOnSpace(p.fields[:0], p.line)
 	case p.line == "":
 		p.fields = nil
 	case len(p.savedFieldSep) == 1:
